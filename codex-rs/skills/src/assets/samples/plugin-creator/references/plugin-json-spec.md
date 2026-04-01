@@ -3,17 +3,7 @@
 ```json
 {
   "name": "plugin-name",
-  "version": "1.2.0",
   "description": "Brief plugin description",
-  "author": {
-    "name": "Author Name",
-    "email": "author@example.com",
-    "url": "https://github.com/author"
-  },
-  "homepage": "https://docs.example.com/plugin",
-  "repository": "https://github.com/author/plugin",
-  "license": "MIT",
-  "keywords": ["keyword1", "keyword2"],
   "skills": "./skills/",
   "hooks": "./hooks.json",
   "mcpServers": "./.mcp.json",
@@ -49,17 +39,8 @@
 
 ### Top-level fields
 
-- `name` (`string`): Plugin identifier (kebab-case, no spaces). Required if `plugin.json` is provided and used as manifest name and component namespace.
-- `version` (`string`): Plugin semantic version.
+- `name` (`string`): Plugin identifier (kebab-case, no spaces). Used as the manifest name and component namespace. If omitted or empty, the loader falls back to the plugin folder name.
 - `description` (`string`): Short purpose summary.
-- `author` (`object`): Publisher identity.
-  - `name` (`string`): Author or team name.
-  - `email` (`string`): Contact email.
-  - `url` (`string`): Author/team homepage or profile URL.
-- `homepage` (`string`): Documentation URL for plugin usage.
-- `repository` (`string`): Source code URL.
-- `license` (`string`): License identifier (for example `MIT`, `Apache-2.0`).
-- `keywords` (`array` of `string`): Search/discovery tags.
 - `skills` (`string`): Relative path to skill directories/files.
 - `hooks` (`string`): Hook config path.
 - `mcpServers` (`string`): MCP config path.
@@ -94,6 +75,7 @@
 - `skills`, `hooks`, and `mcpServers` are supplemented on top of default component discovery; they do not replace defaults.
 - Custom path values must follow the plugin root convention and naming/namespacing rules.
 - This repo’s scaffold writes `.codex-plugin/plugin.json`; treat that as the manifest location this skill generates.
+- The current runtime reads the fields documented above. Extra top-level metadata is ignored.
 
 # Marketplace JSON sample spec
 

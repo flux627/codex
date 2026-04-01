@@ -18,6 +18,7 @@ pub struct LoadedPlugin<M> {
     pub root: AbsolutePathBuf,
     pub enabled: bool,
     pub skill_roots: Vec<PathBuf>,
+    pub hook_config_paths: Vec<PathBuf>,
     pub disabled_skill_paths: HashSet<PathBuf>,
     pub has_enabled_skills: bool,
     pub mcp_servers: HashMap<String, M>,
@@ -112,6 +113,21 @@ impl<M: Clone> PluginLoadOutcome<M> {
         skill_roots.sort_unstable();
         skill_roots.dedup();
         skill_roots
+    }
+
+    pub fn effective_hook_config_paths(&self) -> Vec<PathBuf> {
+        let mut hook_config_paths = Vec::new();
+        let mut seen_paths = HashSet::new();
+
+        for plugin in self.plugins.iter().filter(|plugin| plugin.is_active()) {
+            for hook_config_path in &plugin.hook_config_paths {
+                if seen_paths.insert(hook_config_path.clone()) {
+                    hook_config_paths.push(hook_config_path.clone());
+                }
+            }
+        }
+
+        hook_config_paths
     }
 
     pub fn effective_mcp_servers(&self) -> HashMap<String, M> {

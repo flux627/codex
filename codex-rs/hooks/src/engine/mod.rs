@@ -70,6 +70,7 @@ impl ClaudeHooksEngine {
     pub(crate) fn new(
         enabled: bool,
         config_layer_stack: Option<&ConfigLayerStack>,
+        plugin_hook_config_paths: &[PathBuf],
         shell: CommandShell,
     ) -> Self {
         if !enabled {
@@ -92,7 +93,7 @@ impl ClaudeHooksEngine {
         }
 
         let _ = schema_loader::generated_hook_schemas();
-        let discovered = discovery::discover_handlers(config_layer_stack);
+        let discovered = discovery::discover_handlers(config_layer_stack, plugin_hook_config_paths);
         Self {
             handlers: discovered.handlers,
             warnings: discovered.warnings,

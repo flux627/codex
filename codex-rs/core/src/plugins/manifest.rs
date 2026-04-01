@@ -20,6 +20,8 @@ struct RawPluginManifest {
     #[serde(default)]
     skills: Option<String>,
     #[serde(default)]
+    hooks: Option<String>,
+    #[serde(default)]
     mcp_servers: Option<String>,
     #[serde(default)]
     apps: Option<String>,
@@ -38,6 +40,7 @@ pub(crate) struct PluginManifest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginManifestPaths {
     pub skills: Option<AbsolutePathBuf>,
+    pub hooks: Option<AbsolutePathBuf>,
     pub mcp_servers: Option<AbsolutePathBuf>,
     pub apps: Option<AbsolutePathBuf>,
 }
@@ -123,6 +126,7 @@ pub(crate) fn load_plugin_manifest(plugin_root: &Path) -> Option<PluginManifest>
                 name: raw_name,
                 description,
                 skills,
+                hooks,
                 mcp_servers,
                 apps,
                 interface,
@@ -207,6 +211,7 @@ pub(crate) fn load_plugin_manifest(plugin_root: &Path) -> Option<PluginManifest>
                 description,
                 paths: PluginManifestPaths {
                     skills: resolve_manifest_path(plugin_root, "skills", skills.as_deref()),
+                    hooks: resolve_manifest_path(plugin_root, "hooks", hooks.as_deref()),
                     mcp_servers: resolve_manifest_path(
                         plugin_root,
                         "mcpServers",

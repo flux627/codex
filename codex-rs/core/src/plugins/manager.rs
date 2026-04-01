@@ -76,6 +76,7 @@ use tracing::info;
 use tracing::warn;
 
 const DEFAULT_SKILLS_DIR_NAME: &str = "skills";
+const DEFAULT_HOOK_CONFIG_FILE: &str = "hooks.json";
 const DEFAULT_MCP_CONFIG_FILE: &str = ".mcp.json";
 const DEFAULT_APP_CONFIG_FILE: &str = ".app.json";
 pub const OPENAI_CURATED_MARKETPLACE_NAME: &str = "openai-curated";
@@ -1412,6 +1413,7 @@ fn load_plugin(
         root,
         enabled: plugin.enabled,
         skill_roots: Vec::new(),
+        hook_config_paths: Vec::new(),
         disabled_skill_paths: HashSet::new(),
         has_enabled_skills: false,
         mcp_servers: HashMap::new(),
@@ -1458,6 +1460,8 @@ fn load_plugin(
         .or_else(|| Some(manifest.name.clone()));
     loaded_plugin.manifest_description = manifest.description.clone();
     loaded_plugin.skill_roots = plugin_skill_roots(plugin_root.as_path(), manifest_paths);
+    loaded_plugin.hook_config_paths =
+        plugin_hook_config_paths(plugin_root.as_path(), manifest_paths);
     let resolved_skills = load_plugin_skills(
         plugin_root.as_path(),
         manifest_paths,
@@ -1546,6 +1550,29 @@ fn default_skill_roots(plugin_root: &Path) -> Vec<PathBuf> {
     let skills_dir = plugin_root.join(DEFAULT_SKILLS_DIR_NAME);
     if skills_dir.is_dir() {
         vec![skills_dir]
+    } else {
+        Vec::new()
+    }
+}
+
+fn plugin_hook_config_paths(
+    plugin_root: &Path,
+    manifest_paths: &PluginManifestPaths,
+) -> Vec<PathBuf> {
+    let mut paths = default_hook_config_paths(plugin_root);
+    if let Some(path) = &manifest_paths.hooks {
+        let path = path.to_path_buf();
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    paths
+}
+
+fn default_hook_config_paths(plugin_root: &Path) -> Vec<PathBuf> {
+    let hooks_path = plugin_root.join(DEFAULT_HOOK_CONFIG_FILE);
+    if hooks_path.is_file() {
+        vec![hooks_path]
     } else {
         Vec::new()
     }

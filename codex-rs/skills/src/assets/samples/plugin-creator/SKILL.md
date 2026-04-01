@@ -35,7 +35,7 @@ python3 .agents/skills/plugin-creator/scripts/create_basic_plugin.py my-plugin \
   --with-marketplace
 ```
 
-4. Generate/adjust optional companion folders as needed:
+4. Generate/adjust optional companion files and folders as needed:
 
 ```bash
 python3 .agents/skills/plugin-creator/scripts/create_basic_plugin.py my-plugin --path <parent-plugin-directory> \
@@ -49,7 +49,7 @@ python3 .agents/skills/plugin-creator/scripts/create_basic_plugin.py my-plugin -
 - If the user has not made the plugin location explicit, ask whether they want a repo-local plugin or a home-local plugin before generating marketplace entries.
 - Creates plugin root at `/<parent-plugin-directory>/<plugin-name>/`.
 - Always creates `/<parent-plugin-directory>/<plugin-name>/.codex-plugin/plugin.json`.
-- Fills the manifest with the full schema shape, placeholder values, and the complete `interface` section.
+- Fills the manifest with the supported runtime schema, placeholder values, and the complete `interface` section.
 - Creates or updates `<repo-root>/.agents/plugins/marketplace.json` when `--with-marketplace` is set.
   - If the marketplace file does not exist yet, seed top-level `name` plus `interface.displayName` placeholders before adding the first plugin entry.
 - `<plugin-name>` is normalized using skill-creator naming rules:
@@ -59,7 +59,7 @@ python3 .agents/skills/plugin-creator/scripts/create_basic_plugin.py my-plugin -
   - result is lower-case hyphen-delimited with consecutive hyphens collapsed
 - Supports optional creation of:
   - `skills/`
-  - `hooks/`
+  - `hooks.json`
   - `scripts/`
   - `assets/`
   - `.mcp.json`

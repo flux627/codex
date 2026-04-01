@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 use anyhow::Context;
 use anyhow::Result;
@@ -29,6 +30,7 @@ use core_test_support::wait_for_event;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use std::time::Duration;
+use tempfile::TempDir;
 use tokio::sync::oneshot;
 use tokio::time::sleep;
 
@@ -837,6 +839,145 @@ async fn blocked_user_prompt_submit_persists_additional_context_for_next_turn() 
             .as_str()
             .is_some_and(|turn_id| !turn_id.is_empty())),
         "blocked and accepted prompt hooks should both receive a non-empty turn_id",
+    );
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn plugin_user_prompt_submit_hook_persists_additional_context_for_next_turn() -> Result<()> {
+    skip_if_no_network!(Ok(()));
+
+    let server = start_mock_server().await;
+    let response = mount_sse_once(
+        &server,
+        sse(vec![
+            ev_response_created("resp-1"),
+            ev_assistant_message("msg-1", "second prompt handled"),
+            ev_completed("resp-1"),
+        ]),
+    )
+    .await;
+
+    let home = Arc::new(TempDir::new()?);
+    let plugin_root = home.path().join("plugins/cache/test/sample/local");
+    fs::create_dir_all(plugin_root.join(".codex-plugin"))
+        .context("create plugin manifest directory")?;
+    fs::write(
+        home.path().join("config.toml"),
+        "[features]\nplugins = true\n\n[plugins.\"sample@test\"]\nenabled = true\n",
+    )
+    .context("write plugin-enabled config")?;
+    fs::write(
+        plugin_root.join(".codex-plugin/plugin.json"),
+        r#"{"name":"sample","hooks":"./plugin-hooks.json"}"#,
+    )
+    .context("write plugin manifest")?;
+
+    let script_path = plugin_root.join("user_prompt_submit_hook.py");
+    let log_path = home.path().join("user_prompt_submit_hook_log.jsonl");
+    let log_path = log_path.display();
+    let blocked_prompt_json =
+        serde_json::to_string("blocked first prompt").context("serialize blocked prompt")?;
+    let additional_context_json = serde_json::to_string(BLOCKED_PROMPT_CONTEXT)
+        .context("serialize plugin hook additional context")?;
+    let script = format!(
+        r#"import json
+from pathlib import Path
+import sys
+
+payload = json.load(sys.stdin)
+with Path(r"{log_path}").open("a", encoding="utf-8") as handle:
+    handle.write(json.dumps(payload) + "\n")
+
+if payload.get("prompt") == {blocked_prompt_json}:
+    print(json.dumps({{
+        "decision": "block",
+        "reason": "blocked by plugin hook",
+        "hookSpecificOutput": {{
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": {additional_context_json}
+        }}
+    }}))
+"#,
+    );
+    fs::write(&script_path, script).context("write plugin hook script")?;
+
+    let hooks = serde_json::json!({
+        "hooks": {
+            "UserPromptSubmit": [{
+                "hooks": [{
+                    "type": "command",
+                    "command": format!("python3 {}", script_path.display()),
+                    "statusMessage": "running plugin user prompt submit hook",
+                }]
+            }]
+        }
+    });
+    fs::write(plugin_root.join("plugin-hooks.json"), hooks.to_string())
+        .context("write plugin hook config")?;
+    assert!(
+        !home.path().join("hooks.json").exists(),
+        "test should rely on plugin hook discovery only",
+    );
+
+    let mut builder = test_codex()
+        .with_home(Arc::clone(&home))
+        .with_config(|config| {
+            config
+                .features
+                .enable(Feature::CodexHooks)
+                .expect("test config should allow feature update");
+        });
+    let test = builder.build(&server).await?;
+
+    test.submit_turn("blocked first prompt").await?;
+    test.submit_turn("second prompt").await?;
+
+    let request = response.single_request();
+    assert!(
+        request
+            .message_input_texts("developer")
+            .contains(&BLOCKED_PROMPT_CONTEXT.to_string()),
+        "second request should include developer context persisted from the plugin hook",
+    );
+    assert!(
+        request
+            .message_input_texts("user")
+            .iter()
+            .all(|text| !text.contains("blocked first prompt")),
+        "blocked prompt should not be sent to the model",
+    );
+    assert!(
+        request
+            .message_input_texts("user")
+            .iter()
+            .any(|text| text.contains("second prompt")),
+        "second request should include the accepted prompt",
+    );
+
+    let hook_inputs = read_user_prompt_submit_hook_inputs(home.path())?;
+    assert_eq!(hook_inputs.len(), 2);
+    assert_eq!(
+        hook_inputs
+            .iter()
+            .map(|input| {
+                input["prompt"]
+                    .as_str()
+                    .expect("user prompt submit hook prompt")
+                    .to_string()
+            })
+            .collect::<Vec<_>>(),
+        vec![
+            "blocked first prompt".to_string(),
+            "second prompt".to_string()
+        ],
+    );
+    assert!(
+        hook_inputs.iter().all(|input| input["turn_id"]
+            .as_str()
+            .is_some_and(|turn_id| !turn_id.is_empty())),
+        "blocked and accepted plugin prompt hooks should both receive a non-empty turn_id",
     );
 
     Ok(())

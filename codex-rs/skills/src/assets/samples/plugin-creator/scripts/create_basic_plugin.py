@@ -43,17 +43,7 @@ def validate_plugin_name(plugin_name: str) -> None:
 def build_plugin_json(plugin_name: str) -> dict:
     return {
         "name": plugin_name,
-        "version": "[TODO: 1.2.0]",
         "description": "[TODO: Brief plugin description]",
-        "author": {
-            "name": "[TODO: Author Name]",
-            "email": "[TODO: author@example.com]",
-            "url": "[TODO: https://github.com/author]",
-        },
-        "homepage": "[TODO: https://docs.example.com/plugin]",
-        "repository": "[TODO: https://github.com/author/plugin]",
-        "license": "[TODO: MIT]",
-        "keywords": ["[TODO: keyword1]", "[TODO: keyword2]"],
         "skills": "[TODO: ./skills/]",
         "hooks": "[TODO: ./hooks.json]",
         "mcpServers": "[TODO: ./.mcp.json]",
@@ -197,7 +187,9 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--with-skills", action="store_true", help="Create skills/ directory")
-    parser.add_argument("--with-hooks", action="store_true", help="Create hooks/ directory")
+    parser.add_argument(
+        "--with-hooks", action="store_true", help="Create hooks.json placeholder"
+    )
     parser.add_argument("--with-scripts", action="store_true", help="Create scripts/ directory")
     parser.add_argument("--with-assets", action="store_true", help="Create assets/ directory")
     parser.add_argument("--with-mcp", action="store_true", help="Create .mcp.json placeholder")
@@ -256,13 +248,19 @@ def main() -> None:
 
     optional_directories = {
         "skills": args.with_skills,
-        "hooks": args.with_hooks,
         "scripts": args.with_scripts,
         "assets": args.with_assets,
     }
     for folder, enabled in optional_directories.items():
         if enabled:
             (plugin_root / folder).mkdir(parents=True, exist_ok=True)
+
+    if args.with_hooks:
+        create_stub_file(
+            plugin_root / "hooks.json",
+            {"hooks": {}},
+            args.force,
+        )
 
     if args.with_mcp:
         create_stub_file(

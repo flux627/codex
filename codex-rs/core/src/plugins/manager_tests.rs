@@ -130,6 +130,7 @@ fn load_plugins_loads_default_skills_and_mcp_servers() {
   }
 }"#,
     );
+    write_file(&plugin_root.join("hooks.json"), r#"{"hooks":{}}"#);
 
     let outcome = load_plugins_from_config(
         &plugin_config_toml(/*enabled*/ true, /*plugins_feature_enabled*/ true),
@@ -147,6 +148,7 @@ fn load_plugins_loads_default_skills_and_mcp_servers() {
             root: AbsolutePathBuf::try_from(plugin_root.clone()).unwrap(),
             enabled: true,
             skill_roots: vec![plugin_root.join("skills")],
+            hook_config_paths: vec![plugin_root.join("hooks.json")],
             disabled_skill_paths: HashSet::new(),
             has_enabled_skills: true,
             mcp_servers: HashMap::from([(
@@ -189,10 +191,53 @@ fn load_plugins_loads_default_skills_and_mcp_servers() {
         outcome.effective_skill_roots(),
         vec![plugin_root.join("skills")]
     );
+    assert_eq!(
+        outcome.effective_hook_config_paths(),
+        vec![plugin_root.join("hooks.json")]
+    );
     assert_eq!(outcome.effective_mcp_servers().len(), 1);
     assert_eq!(
         outcome.effective_apps(),
         vec![AppConnectorId("connector_example".to_string())]
+    );
+}
+
+#[test]
+fn load_plugins_loads_default_and_manifest_hook_configs() {
+    let codex_home = TempDir::new().unwrap();
+    let plugin_root = codex_home
+        .path()
+        .join("plugins/cache")
+        .join("test/sample/local");
+
+    write_file(
+        &plugin_root.join(".codex-plugin/plugin.json"),
+        r#"{
+  "name": "sample",
+  "hooks": "./custom-hooks.json"
+}"#,
+    );
+    write_file(&plugin_root.join("hooks.json"), r#"{"hooks":{}}"#);
+    write_file(&plugin_root.join("custom-hooks.json"), r#"{"hooks":{}}"#);
+
+    let outcome = load_plugins_from_config(
+        &plugin_config_toml(/*enabled*/ true, /*plugins_feature_enabled*/ true),
+        codex_home.path(),
+    );
+
+    assert_eq!(
+        outcome.plugins()[0].hook_config_paths,
+        vec![
+            plugin_root.join("hooks.json"),
+            plugin_root.join("custom-hooks.json"),
+        ]
+    );
+    assert_eq!(
+        outcome.effective_hook_config_paths(),
+        vec![
+            plugin_root.join("hooks.json"),
+            plugin_root.join("custom-hooks.json"),
+        ]
     );
 }
 
@@ -653,6 +698,7 @@ fn load_plugins_preserves_disabled_plugins_without_effective_contributions() {
             root: AbsolutePathBuf::try_from(plugin_root).unwrap(),
             enabled: false,
             skill_roots: Vec::new(),
+            hook_config_paths: Vec::new(),
             disabled_skill_paths: HashSet::new(),
             has_enabled_skills: false,
             mcp_servers: HashMap::new(),
@@ -661,6 +707,7 @@ fn load_plugins_preserves_disabled_plugins_without_effective_contributions() {
         }]
     );
     assert!(outcome.effective_skill_roots().is_empty());
+    assert!(outcome.effective_hook_config_paths().is_empty());
     assert!(outcome.effective_mcp_servers().is_empty());
 }
 
@@ -767,6 +814,7 @@ fn capability_index_filters_inactive_and_zero_capability_plugins() {
         root: AbsolutePathBuf::try_from(codex_home.path().join(dir_name)).unwrap(),
         enabled: true,
         skill_roots: Vec::new(),
+        hook_config_paths: Vec::new(),
         disabled_skill_paths: HashSet::new(),
         has_enabled_skills: false,
         mcp_servers: HashMap::new(),

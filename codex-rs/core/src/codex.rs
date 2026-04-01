@@ -1835,10 +1835,14 @@ impl Session {
             default_shell.derive_exec_args("", /*use_login_shell*/ false);
         let hook_shell_program = hook_shell_argv.remove(0);
         let _ = hook_shell_argv.pop();
+        let plugin_hook_config_paths = plugins_manager
+            .plugins_for_config(&config)
+            .effective_hook_config_paths();
         let hooks = Hooks::new(HooksConfig {
             legacy_notify_argv: config.notify.clone(),
             feature_enabled: config.features.enabled(Feature::CodexHooks),
             config_layer_stack: Some(config.config_layer_stack.clone()),
+            plugin_hook_config_paths,
             shell_program: Some(hook_shell_program),
             shell_args: hook_shell_argv,
         });
